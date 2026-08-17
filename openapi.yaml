@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: Ticket Booking Service
+  version: 1.0.0
+  description: A small REST API for event maintenance and single-ticket booking.
+servers:
+  - url: http://localhost:8000/api
+paths:
+  /events/:
+    get:
+      summary: List upcoming, non-deleted events
+      responses:
+        "200":
+          description: Events ordered by date
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Event"
+  /events/{eventId}/bookings/:
+    post:
+      summary: Book one ticket for a user
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id:
+                  type: string
+                  maxLength: 100
+      responses:
+        "201":
+          description: Ticket booked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          description: Event not found or deleted
+        "409":
+          description: Event started, sold out, or user already booked
+  /users/{userId}/bookings/:
+    get:
+      summary: List a user's tickets
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Tickets ordered newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+  /owner/events/:
+    post:
+      summary: Create an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventInput"
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          description: Invalid event
+  /owner/events/{eventId}/:
+    delete:
+      summary: Soft-delete an event
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "204":
+          description: Event deleted
+        "404":
+          description: Event not found
+  /owner/events/{eventId}/statistics/:
+    get:
+      summary: Get event ticket statistics
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: Booking statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventStatistics"
+        "404":
+          description: Event not found
+components:
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    EventInput:
+      type: object
+      required: [name, event_date, capacity]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        venue:
+          type: string
+          maxLength: 200
+        event_date:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+    Event:
+      allOf:
+        - $ref: "#/components/schemas/EventInput"
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+              format: uuid
+    EventStatistics:
+      type: object
+      required:
+        [event_id, name, capacity, booked_tickets, available_tickets, deleted]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        capacity:
+          type: integer
+          minimum: 1
+        booked_tickets:
+          type: integer
+          minimum: 0
+        available_tickets:
+          type: integer
+          minimum: 0
+        deleted:
+          type: boolean
+    Booking:
+      type: object
+      required: [id, user_id, booked_at, event]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        booked_at:
+          type: string
+          format: date-time
+        event:
+          type: object
+          required: [id, name, event_date, deleted]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            venue:
+              type: string
+            event_date:
+              type: string
+              format: date-time
+            deleted:
+              type: boolean
